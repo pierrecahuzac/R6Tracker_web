@@ -1,28 +1,48 @@
+import { useEffect } from "react"; // Ne pas oublier l'import
 import { useGameContext } from "../contexts/gameContext.tsx";
 import axios from "axios";
-
 import { useNavigate } from "react-router-dom";
-
 import "../styles/side-choice.scss";
 import ReturnButton from "../ui/returnButton.tsx";
 import baseURL from "../functions/baseURL.tsx";
 
 const SideChoice = () => {
-  const { round, setRound, player, game } = useGameContext();
-
+  const { round, setRound, player, game, setGame } = useGameContext(); // Ajout de setGame
   const navigate = useNavigate();
+
+  // 1. Refresh automatique au chargement de la page et à chaque montage
+  useEffect(() => {
+    const fetchLatestGameData = async () => {
+      const gameId = localStorage.getItem("gameId") || game.id;
+      if (!gameId) return;
+
+      try {
+        const response = await axios.get(`${baseURL}/game/${gameId}`, {
+          withCredentials: true,
+        });
+        // Gérer à la fois response.data.gameById et response.data
+        const gameData = response.data.gameById || response.data;
+        setGame(gameData);
+      } catch (error) {
+        console.error("Erreur lors du refresh des données de match:", error);
+      }
+    };
+
+    fetchLatestGameData();
+  }, [setGame]); // S'exécute à chaque montage et quand setGame change
+
+  // 2. Calcul du score (se basera sur le game mis à jour par le useEffect)
+  const wins = game.rounds?.filter((r: any) => r.roundResult === "Victory").length || 0;
+  const losses = game.rounds?.filter((r: any) => r.roundResult === "Defeat").length || 0;
+
   const chooseSide = async (sideChoosen: "ATTACK" | "DEFENSE") => {
-    setRound({
-      ...round,
-      roundNumber: round.roundNumber + 1,
-      side: sideChoosen,
-    });
-    let gameId = localStorage.getItem("gameId");
-    // let gameId = game.game.id;
+    const gameId = localStorage.getItem("gameId") || game.game?.id;
 
     if (!gameId) {
-      gameId = localStorage.getItem("gameId");
+      console.error("Aucun ID de partie trouvé");
+      return;
     }
+
     try {
       const response = await axios.post(
         `${baseURL}/round/create`,
@@ -31,59 +51,100 @@ const SideChoice = () => {
           playerId: player.id,
           gameId: gameId,
         },
-        {
-          withCredentials: true,
-        }
+        { withCredentials: true }
       );
-      console.log(response);
 
       if (response.status === 201) {
         localStorage.setItem("roundId", response.data.id);
+        localStorage.setItem("side", sideChoosen);
+
         setRound({
           ...round,
           ...response.data,
           side: sideChoosen,
         });
 
-        localStorage.setItem("side", sideChoosen);
-        localStorage.setItem("roundNumber", response.data.roundNumber);
-        const updateRound = await axios.put(
-          `${baseURL}/game/update/${gameId}`,
-          {
-            roundNumber: round.roundNumber + 1,
-          },
-          {
-            withCredentials: true,
-          }
-        );
-        console.log(updateRound);
-        
         navigate("/operator");
       }
     } catch (error) {
-      console.log(error);
+      console.error("Erreur lors de la création du round :", error);
     }
   };
 
+  // fonction d'absence pour un round complet (déco / plantage)
+  const handleMissingRound = async (side: "ATTACK" | "DEFENSE") => {
+    const gameId = localStorage.getItem("gameId") || game.game?.id;
+
+    try {
+      const response = await axios.post(
+        `${baseURL}/round/create`,
+        {
+          sideChoosen: side,
+          playerId: player.id,
+          gameId: gameId,
+          isAbsent: true, // On envoie un flag pour dire qu'on n'a pas joué
+        },
+        { withCredentials: true }
+      );
+
+      if (response.status === 201) {
+        localStorage.setItem("roundId", response.data.id);
+        // On saute /operator et on va directement au remplissage des stats du round
+        navigate("/round");
+      }
+    } catch (error) {
+      console.error("Erreur round absent:", error);
+    }
+  };
   return (
     <>
       <ReturnButton />
 
       <div className="side-choice">
-        <h1 className="side-choice__title">Round: {round.roundNumber + 1}</h1>
+        <div className="side-choice__scoreboard">
+          <div className="score-team blue">
+            <span className="score-number">{wins}</span>
+            <span className="score-label">MOI</span>
+          </div>
+          <div className="score-vs">VS</div>
+          <div className="score-team orange">
+            <span className="score-number">{losses}</span>
+            <span className="score-label">ADV</span>
+          </div>
+        </div>
+
+        <h1 className="side-choice__title">
+          Round: {(game.rounds?.length || 0) + 1}
+        </h1>
+
+        <p className="side-choice__subtitle">
+          Sélectionne ton camp pour ce round
+        </p>
+
         <div className="side-choice__buttons">
           <button
-            className="side-choice__button-side"
+            className="side-choice__button-side side-choice__button-side--attack"
             onClick={() => chooseSide("ATTACK")}
           >
             Attaque
           </button>
           <button
-            className="side-choice__button-side"
+            className="side-choice__button-side side-choice__button-side--defense"
             onClick={() => chooseSide("DEFENSE")}
           >
             Défense
           </button>
+          <div className="side-choice__emergency">
+            <p>Absent ce round ?</p>
+            <div className="emergency-actions">
+              <button onClick={() => handleMissingRound("ATTACK")}  className="side-choice__button-side side-choice__button-side--attack">
+                Attaque (Absent)
+              </button>
+              <button onClick={() => handleMissingRound("DEFENSE")}  className="side-choice__button-side side-choice__button-side--attack">
+                Défense (Absent)
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </>

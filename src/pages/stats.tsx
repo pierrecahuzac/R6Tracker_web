@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useGameContext } from "../contexts/gameContext.tsx";
 
 // Assurez-vous que ce chemin est correct pour votre projet
-import { useWindowSize } from "../hooks/useWindowsSize";
+import { useWindowSize } from "../hooks/useWindowsSize.ts";
 import baseURL from "../functions/baseURL.tsx"
 // --- Interfaces TypeScript ---
 interface OperatorData {

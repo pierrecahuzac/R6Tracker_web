@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 
-import useToast from "../hooks/useToast";
+import useToast from "../hooks/useToast.tsx";
 import baseURL from "../functions/baseURL.tsx"
 import '../styles/signup.scss';
 

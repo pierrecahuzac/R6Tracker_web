@@ -3,10 +3,8 @@ import { useGameContext } from "../contexts/gameContext.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
-import baseURL from "../functions/baseURL.tsx"
+import baseURL from "../functions/baseURL.tsx";
 import "../styles/maps.scss";
-
-
 
 interface MapData {
     name: string;
@@ -45,25 +43,21 @@ const Maps = () => {
             requestAnimationFrame(() => {
                 setShouldAnimate(true);
             });
-            ;
         }
     }, [mapsData]);
 
+ 
     const updateGame = async (mapChosen: string) => {
-        let gameId = game.game.id
-        if (!gameId) {           
-            gameId = localStorage.getItem("gameId");
-        }
+        let gameId = game.id || localStorage.getItem("gameId");
+        
         const response = await axios.put(
             `${baseURL}/game/update/${gameId}`,
             {
                 data: {
-                    map: mapChosen,
+                    map: mapChosen, // Le contrôleur cherche req.body.data.map
                 }
             },
-            {
-                withCredentials: true
-            }
+            { withCredentials: true }
         );
         return response.data;
     };
@@ -74,14 +68,17 @@ const Maps = () => {
 
         try {
             await updateGame(mapName);
+            
+            // Mise à jour du contexte
             setGame({
                 ...game,
-                map: {
-                    name: mapName,
-                    id
-                }
+                map: mapName // On met à jour le nom de la map dans le contexte
             });
-            navigate("/sideChoice");
+            
+            // On s'assure que le gameId est bien en localstorage pour la suite
+            if (game.id) localStorage.setItem("gameId", game.id);
+
+            navigate("/sideChoice"); 
         } catch (error) {
             console.error("Erreur lors de la mise à jour de la partie:", error);
             setUpdateError("Impossible de sélectionner cette carte. Veuillez réessayer.");

@@ -3,10 +3,6 @@ import type { Player } from "../type/player";
 import type { NavigateFunction } from "react-router-dom";
 import baseURL from './baseURL'
 
-
-
-console.log(baseURL);
-
 export const logout = async (
   setPlayer: (value: Player) => void,
   navigate: NavigateFunction
@@ -48,7 +44,7 @@ export const fetchUser = async () => {
 console.log(response);
 
   if (response.status === 200 && response.data.player) {
-    // On formate l'objet pour qu'il corresponde à notre type PlayerData
+   
     const userData = {
       id: response.data.player.id,
       username: response.data.player.username,
@@ -58,11 +54,9 @@ console.log(response);
       activeGameId: response.data.player.activeGameId ?? "",
     };
 
-    // On gère le localStorage ici car c'est lié à la donnée
     localStorage.setItem("playerId", userData.id);
     localStorage.setItem("username", userData.username);
-    console.log(userData);
-    
+
     return userData; 
   }
   

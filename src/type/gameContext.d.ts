@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import type { Player } from "../type/player";
-import type { Round } from "../type/round";
-import type { Game } from "../type/game";
-import type { Score } from "../type/score";
-import type GameContextValue from '../type/gameContextValue'
+import type { Player } from "./player";
+import type { Round } from "./round";
+import type { Game } from "./game";
+import type { Score } from "./score";
+import type GameContextValue from './gameContextValue'
 
 export declare const GameProvider: ({ children }: { children: ReactNode }) => JSX.Element;
 export declare const useGameContext: () => GameContextValue;

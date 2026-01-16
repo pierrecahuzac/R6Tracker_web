@@ -5,8 +5,8 @@ import axios from "axios";
 
 import { useGameContext } from "../contexts/gameContext.tsx";
 
-import StatButton from "../ui/statButton";
-import useToast from "../hooks/useToast";
+import StatButton from "../ui/statButton.tsx";
+import useToast from "../hooks/useToast.tsx";
 import baseURL from "../functions/baseURL.tsx"
 import '../styles/round.scss'
 import ReturnButton from "../ui/returnButton.tsx";
@@ -68,9 +68,11 @@ const Round = () => {
                 const fetchGame = await axios.get(`${baseURL}/game/${gameId}`, {
                     withCredentials: true
                 })
-                console.log(fetchGame);
+                console.log('API Response structure:', fetchGame.data);
                 
-               setGame(fetchGame.data.gameById)
+                // Gérer à la fois fetchGame.data.gameById et fetchGame.data
+                const gameData = fetchGame.data.gameById || fetchGame.data;
+                setGame(gameData)
                 setRound({
                     id: '',
                     roundNumber: round.roundNumber + 1,
@@ -169,7 +171,7 @@ const Round = () => {
 
     useEffect(() => {
         console.log(game);
-        console.log(game.game);
+       
         fetchDatas()
     }, [localStorage.getItem("gameId"), round.roundNumber])
 

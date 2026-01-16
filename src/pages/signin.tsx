@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useGameContext } from "../contexts/gameContext.tsx";
 
 import axios from "axios";
-import useToast from "../hooks/useToast";
+import useToast from "../hooks/useToast.tsx";
 import baseURL from "../functions/baseURL.tsx"
 import "../styles/signin.scss";
 
@@ -46,17 +46,22 @@ const Signin = () => {
           withCredentials: true, // 👈 AJOUTE CECI ICI
         }
       );
-      console.log("✅ Réponse de connexion:", response);
-      const playerFromResponse = response.data.player || response.data;
-      const fullPlayerObject = {
-        id: playerFromResponse.playerId,
-        username: playerFromResponse.username,
-        email: playerFromResponse.email,
-        isLoggedIn: true,
-        language: "Fr",
-      };
-      setPlayer(fullPlayerObject);
-      navigate("/");
+      if(response.data.success === true) {        
+        const playerFromResponse = response.data.player || response.data;
+        const fullPlayerObject = {
+          id: playerFromResponse.playerId,
+          username: playerFromResponse.username,
+          email: playerFromResponse.email,
+          isLoggedIn: true,
+          language: "Fr",
+        };
+        setPlayer(fullPlayerObject);
+        navigate("/");
+      }
+      else {
+        console.log(response.data.message );        
+        //onError(errorMessage)
+      }
     } catch (error) {
       console.error("❌ Erreur de connexion:", error);
       if (axios.isAxiosError(error)) {

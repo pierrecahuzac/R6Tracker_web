@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 // Importations de l'environnement et des hooks
 import { useGameContext } from "../contexts/gameContext.tsx";
-import useToast from "../hooks/useToast";
+import useToast from "../hooks/useToast.tsx";
 import baseURL from "../functions/baseURL.tsx"
 import '../styles/end-game.scss';
 

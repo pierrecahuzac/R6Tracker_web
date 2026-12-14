@@ -169,6 +169,7 @@ import type { ScoreData } from "../type/scoreData";
 import type { GameMode } from "../type/gameMode";
 import type { GameContextType } from "../type/gameContext";
 import baseURL from "../functions/baseURL.tsx";
+import { isApiSuccess, extractData } from "../services/apiResponse.ts";
 
 const initialPlayer: PlayerData = {
   id: "",
@@ -209,7 +210,7 @@ const initialGame: GameData = {
   overtime: false,
   updatedAt: null,
   gameMode: null,
-  rounds: [], // Toujours initialiser avec un tableau vide pour éviter les crashs UI
+  rounds: [], 
 };
 
 const initialScore: ScoreData = {
@@ -234,6 +235,92 @@ const initialContextValue: GameContextType = {
 };
 
 export const GameContext = createContext<GameContextType>(initialContextValue);
+
+/**
+ * Brouillon local d'un round : stats saisies mais pas encore validées.
+ */
+interface RoundDraft {
+  roundId: string;
+  kills?: number;
+  assists?: number;
+  points?: number;
+  death?: boolean;
+  disconnected?: boolean;
+  roundResult?: string | null;
+}
+
+/**
+ * Lit le brouillon local (stats saisies mais non validées) pour un round donné.
+ * Permet de ne pas perdre la saisie en cours si la page est rechargée.
+ */
+const readRoundDraft = (roundId: string): RoundDraft | null => {
+  try {
+    const draft: RoundDraft | null = JSON.parse(localStorage.getItem("roundDraft") || "null");
+    if (draft && draft.roundId === roundId) return draft;
+  } catch {
+    // Brouillon corrompu : on l'ignore silencieusement
+  }
+  return null;
+};
+
+/**
+ * Restaure le round en cours (dernier round non terminé) à partir des données
+ * de la partie retournées par l'API, en y mergeant le brouillon local.
+ * Retourne null s'il n'y a pas de round en cours (et nettoie le storage).
+ */
+const restoreRoundFromGame = (gameData: GameData): RoundData | null => {
+  const rounds = gameData.rounds || [];
+  const lastRound = rounds[rounds.length - 1];
+
+  if (!lastRound || lastRound.isFinished) {
+    localStorage.removeItem("roundId");
+    localStorage.removeItem("roundDraft");
+    return null;
+  }
+
+  // L'API renvoie la relation `side` ({ name, label }) et non `sideName`
+  const sideInfo = lastRound.side;
+  const sideName =
+    typeof sideInfo === "object" && sideInfo?.name
+      ? sideInfo.name
+      : typeof sideInfo === "string"
+        ? sideInfo
+        : lastRound.sideName || "";
+
+  const restored: RoundData = {
+    id: lastRound.id,
+    gameId: lastRound.gameId || gameData.id,
+    roundNumber: lastRound.roundNumber,
+    sideId: lastRound.sideId,
+    sideName,
+    winningSideId: null,
+    operatorId: lastRound.operatorId ?? null,
+    kills: lastRound.kills ?? 0,
+    death: lastRound.death ?? false,
+    assists: lastRound.assists ?? 0,
+    disconnected: lastRound.disconnected ?? false,
+    points: lastRound.points ?? 0,
+    roundResult: lastRound.roundResult ?? "",
+    isFinished: false,
+    side: sideName || undefined,
+  };
+
+  // Merge du brouillon local : les stats saisies mais pas encore validées
+  const draft = readRoundDraft(restored.id);
+  if (draft) {
+    restored.kills = draft.kills ?? restored.kills;
+    restored.assists = draft.assists ?? restored.assists;
+    restored.points = draft.points ?? restored.points;
+    restored.death = draft.death ?? restored.death;
+    restored.disconnected = draft.disconnected ?? restored.disconnected;
+    restored.roundResult = draft.roundResult ?? restored.roundResult;
+  }
+
+  localStorage.setItem("roundId", restored.id);
+  localStorage.setItem("roundNumber", String(restored.roundNumber));
+
+  return restored;
+};
 
 interface GameProviderProps {
   children: React.ReactNode;
@@ -269,12 +356,25 @@ export const GameProvider = ({ children }: GameProviderProps) => {
                 },
               });
 
-              // On extrait l'objet game (selon que ton backend renvoie .gameById ou juste la data)
-              const gameData = response.data.gameById || response.data;
-              setGame(gameData);
+              // Utiliser le nouveau format de réponse API
+              if (isApiSuccess(response.data)) {
+                const gameData = extractData<GameData>(response.data);
+                if (gameData) {
+                  setGame(gameData);
+
+                  // Restaurer le round en cours (dernier round non terminé)
+                  // pour que le rechargement ne fasse pas perdre la progression
+                  const roundToRestore = restoreRoundFromGame(gameData);
+                  if (roundToRestore) {
+                    setRound(roundToRestore);
+                  }
+                }
+              }
             } catch (err) {
               console.log("Partie introuvable en DB, on nettoie le storage");
               localStorage.removeItem('gameId');
+              localStorage.removeItem('roundId');
+              localStorage.removeItem('roundDraft');
             }
           }
         }

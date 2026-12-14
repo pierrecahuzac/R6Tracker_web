@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useState, type ChangeEvent } from "react";
 import baseURL from "../functions/baseURL.tsx"
+import { isApiSuccess, getErrorMessage } from "../services/apiResponse.ts";
 
 const PasswordForgot = () => {
     
@@ -11,10 +12,13 @@ const PasswordForgot = () => {
     }
     const handleSubmit = async () => {
         try {
-           await axios.post(`${baseURL}/player/forgotPassword`)
-         
+           const response = await axios.post(`${baseURL}/player/forgotPassword`, { email });
+           
+           if (isApiSuccess(response.data)) {
+               console.log("Email de réinitialisation envoyé");
+           }
         } catch (error) {
-            throw error
+            console.error("Erreur:", getErrorMessage(error));
         }
     }
     return (

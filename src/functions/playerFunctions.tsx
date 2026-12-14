@@ -2,6 +2,7 @@ import axios from "axios";
 import type { Player } from "../type/player";
 import type { NavigateFunction } from "react-router-dom";
 import baseURL from './baseURL'
+import { extractData, getErrorMessage, isApiSuccess } from "../services/apiResponse";
 
 export const logout = async (
   setPlayer: (value: Player) => void,
@@ -18,9 +19,8 @@ export const logout = async (
         },
       }
     );
-    console.log(response);
 
-    if (response.status === 200) {
+    if (isApiSuccess(response.data)) {
       setPlayer({
         id: "",
         username: "",
@@ -32,33 +32,45 @@ export const logout = async (
       navigate("/");
     }
     return;
-  } catch (e) {
-    console.log(e);
+  } catch (error) {
+    console.error("Erreur logout:", getErrorMessage(error));
   }
 };
 
 export const fetchUser = async () => {
-  const response = await axios.get(`${baseURL}/auth/me`, {
-    withCredentials: true,
-  });
-console.log(response);
+  try {
+    const response = await axios.get(`${baseURL}/auth/me`, {
+      withCredentials: true,
+    });
+    
+    
+    if (!isApiSuccess(response.data)) {
+      return null;
+    }
 
-  if (response.status === 200 && response.data.player) {
-   
+    const playerData = extractData<any>(response.data);
+    
+    
+    if (!playerData) {
+      return null;
+    }
+
     const userData = {
-      id: response.data.player.id,
-      username: response.data.player.username,
-      email: response.data.player.email ?? "",
+      id: playerData.player.id,
+      username: playerData.player.username,
+      email: playerData.player.email ?? playerData.email ?? "",
       isLoggedIn: true,
-      language: response.data.player.language,
-      activeGameId: response.data.player.activeGameId ?? "",
+      // /auth/me renvoie language dans `player` ; fallback sur "Fr"
+      language: playerData.player.language ?? playerData.language ?? "Fr",
+      activeGameId: playerData.player.activeGameId ?? playerData.activeGameId ?? "",
     };
 
     localStorage.setItem("playerId", userData.id);
     localStorage.setItem("username", userData.username);
 
-    return userData; 
+    return userData;
+  } catch (error) {
+    console.error("Erreur fetchUser:", getErrorMessage(error));
+    return null;
   }
-  
-  return null;
 };

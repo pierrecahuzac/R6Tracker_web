@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useGameContext } from "../contexts/gameContext.tsx";
 import { useNavigate } from "react-router-dom";
 import baseURL from "../functions/baseURL.tsx";
+import { isApiSuccess, extractData } from "../services/apiResponse.ts";
 import "../styles/new-game.scss";
 
 const GameModeChoice = () => {
@@ -16,49 +17,17 @@ const GameModeChoice = () => {
     const response = await axios.get(`${baseURL}/gameMode/getAll`, {
       withCredentials: true,
     });
-    return response.data;
+    if (isApiSuccess(response.data)) {
+      const data = extractData<{ id: string; name: string }[]>(response.data);
+      return data || [];
+    }
+    throw new Error(response.data.message || "Erreur API");
   };
 
   const query = useQuery<{ id: string; name: string }[]>({
     queryKey: ["gameModes"],
     queryFn: fetchGameModes,
   });
-
-  // const onChooseGameMode = async (gameMode: { id: string; name: string }): Promise<void> => {
-  //   // 1. Récupérer l'ID de la partie (depuis le contexte ou le localStorage)
-  //   const gameId = game.id || localStorage.getItem("gameId");
-
-  //   if (!gameId) {
-  //     console.error("Aucun ID de partie trouvé. Impossible de mettre à jour le mode.");
-  //     return;
-  //   }
-
-  //   try {
-  //     // 2. Mise à jour en Base de données
-  //     // On envoie directement l'ID du mode ou son nom selon ce qu'attend ton backend
-  //     await axios.put(
-  //       `${baseURL}/game/update/${gameId}`,
-  //       {
-  //         gameModeId: gameMode.id, // Généralement on envoie l'ID pour une relation Prisma
-  //       },
-  //       { withCredentials: true }
-  //     );
-
-  //     // 3. Mise à jour du Context global pour refléter le choix immédiatement
-  //     setGame({
-  //       ...game,
-  //       gameMode: gameMode, 
-  //     });
-
-  //     // 4. On s'assure que le localStorage est à jour
-  //     localStorage.setItem("gameId", gameId);
-
-  //     // 5. Navigation vers le choix de la map
-  //     navigate("/maps");
-  //   } catch (error) {
-  //     console.error("Erreur lors de la mise à jour du mode de jeu :", error);
-  //   }
-  // };
 
   const onChooseGameMode = async (gameMode: { id: string; name: string }) => {
     const gameId = game.id || localStorage.getItem("gameId");
@@ -78,28 +47,43 @@ const GameModeChoice = () => {
   
       navigate("/maps");
     } catch (error) {
-      console.error("Erreur update mode:", error);
+      console.error("Erreur lors de la mise à jour du mode de jeu :", error);
     }
   };
 
+  if (query.isLoading) {
+    return <div>Chargement des modes de jeu...</div>;
+  }
+
+  if (query.error) {
+    return <div>Erreur lors du chargement des modes de jeu.</div>;
+  }
+
   return (
-    <div className="game-modes">
-      <h1 className="game-modes__title">Choisis le mode de jeu</h1>
-      
-      {query.isLoading && <p className="loading">Chargement des modes...</p>}
-      {query.isError && <p className="error">Erreur de chargement</p>}
-      
-      <div className="game-modes__list">
-        {query.data &&
-          query.data.map((mode, index) => (
-            <button
-              className="button__game-mode"
-              key={mode.id}
-              onClick={() => onChooseGameMode(mode)}
-            >
-              {mode.name}
-            </button>
-          ))}
+    <div style={{ padding: '1rem' }}>
+      <h1>Sélectionne un mode de jeu</h1>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: '1rem'
+      }}>
+        {query.data && query.data.map((mode) => (
+          <button
+            key={mode.id}
+            onClick={() => onChooseGameMode(mode)}
+            style={{
+              padding: '1rem',
+              border: '2px solid #ccc',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              transition: 'border-color 0.2s',
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.borderColor = '#ca0b0b')}
+            onMouseOut={(e) => (e.currentTarget.style.borderColor = '#ccc')}
+          >
+            {mode.name}
+          </button>
+        ))}
       </div>
     </div>
   );

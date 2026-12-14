@@ -5,6 +5,7 @@ import { useGameContext } from "../contexts/gameContext.tsx";
 // Assurez-vous que ce chemin est correct pour votre projet
 import { useWindowSize } from "../hooks/useWindowsSize.ts";
 import baseURL from "../functions/baseURL.tsx"
+import { isApiSuccess, extractData, getErrorMessage } from "../services/apiResponse.ts";
 // --- Interfaces TypeScript ---
 interface OperatorData {
     name: string;
@@ -63,10 +64,14 @@ const Stats = () => {
             const response = await axios.get(`${baseURL}/game/findGamesByPlayerId`, {
                 withCredentials: true,
                 headers: { 'Content-Type': 'application/json' }
-            });            
-            setAllUserGames(response.data);
+            });
+            
+            if (isApiSuccess(response.data)) {
+                const games = extractData<GameData[]>(response.data) || [];
+                setAllUserGames(games);
+            }
         } catch (error) {
-            console.error("Erreur lors du chargement des parties:", error);
+            console.error("Erreur lors du chargement des parties:", getErrorMessage(error));
         } finally {
             setIsLoading(false);
         }

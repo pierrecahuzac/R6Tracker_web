@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import baseURL from "../functions/baseURL.tsx";
+import { isApiSuccess, extractData, getErrorMessage } from "../services/apiResponse.ts";
 import "../styles/maps.scss";
 
 interface MapData {
@@ -19,11 +20,15 @@ const Maps = () => {
     const [isUpdating, setIsUpdating] = useState(false);
     const [updateError, setUpdateError] = useState<string | null>(null);
 
-    const fetchMaps = async () => {
+    const fetchMaps = async (): Promise<MapData[]> => {
         const response = await axios.get(`${baseURL}/map/getAll`, {
             withCredentials: true
         });
-        return response.data;
+        if (isApiSuccess(response.data)) {
+          const data = extractData<MapData[]>(response.data);
+          return data || [];
+        }
+        throw new Error(response.data.message || "Erreur API");
     };
 
     const {
@@ -59,10 +64,14 @@ const Maps = () => {
             },
             { withCredentials: true }
         );
-        return response.data;
+        
+        if (isApiSuccess(response.data)) {
+          return extractData(response.data);
+        }
+        throw new Error(response.data.message || "Erreur API");
     };
 
-    const handleChooseMap = async (mapName: string, id: string) => {
+    const handleChooseMap = async (mapName: string, _id: string) => {
         setIsUpdating(true);
         setUpdateError(null);
 
@@ -81,7 +90,7 @@ const Maps = () => {
             navigate("/sideChoice"); 
         } catch (error) {
             console.error("Erreur lors de la mise à jour de la partie:", error);
-            setUpdateError("Impossible de sélectionner cette carte. Veuillez réessayer.");
+            setUpdateError(getErrorMessage(error));
         } finally {
             setIsUpdating(false);
         }
@@ -159,29 +168,29 @@ const Maps = () => {
                                 style={{
                                     width: "100%",
                                     height: "100%",
-                                    objectFit: "cover",
-                                    opacity: 0.7,
+                                    objectFit: 'cover',
                                 }}
                             />
                         )}
-                        <span
-                            style={{
-                                position: "absolute",
-                                top: "50%",
-                                left: "50%",
-                                transform: "translate(-50%, -50%)",
-                                color: "white",
-                                backgroundColor: "rgba(0, 0, 0, 0.5)",
-                                padding: "0.25rem 0.5rem",
-                                borderRadius: "4px",
-                                fontWeight: "bold",
-                                fontSize: "1.1rem",
-                                textShadow: "1px 1px 2px black",
-                                textTransform: "uppercase"
-                            }}
-                        >
-                            {player.language === "Fr" ? map.nameFr : map.name}
-                        </span>
+                        <div style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            backgroundColor: 'rgba(0,0,0,0.5)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        }}>
+                            <span style={{
+                                color: 'white',
+                                fontSize: '18px',
+                                fontWeight: 'bold',
+                            }}>
+                                {player.language === "Fr" ? map.nameFr : map.name}
+                            </span>
+                        </div>
                     </div>
                 ))}
             </div>

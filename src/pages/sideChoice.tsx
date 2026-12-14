@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import "../styles/side-choice.scss";
 import ReturnButton from "../ui/returnButton.tsx";
 import baseURL from "../functions/baseURL.tsx";
+import { isApiSuccess, extractData, getErrorMessage } from "../services/apiResponse";
 
 const SideChoice = () => {
   const { round, setRound, player, game, setGame } = useGameContext(); // Ajout de setGame
@@ -20,11 +21,14 @@ const SideChoice = () => {
         const response = await axios.get(`${baseURL}/game/${gameId}`, {
           withCredentials: true,
         });
-        // Gérer à la fois response.data.gameById et response.data
-        const gameData = response.data.gameById || response.data;
-        setGame(gameData);
+        
+        if (isApiSuccess(response.data)) {
+          // Utiliser extractData ou accéder directement à response.data.data
+          const gameData = extractData<any>(response.data);
+          setGame(gameData);
+        }
       } catch (error) {
-        console.error("Erreur lors du refresh des données de match:", error);
+        console.error("Erreur lors du refresh des données de match:", getErrorMessage(error));
       }
     };
 
@@ -54,20 +58,26 @@ const SideChoice = () => {
         { withCredentials: true }
       );
 
-      if (response.status === 201) {
-        localStorage.setItem("roundId", response.data.id);
+      if (isApiSuccess(response.data)) {
+        const roundData = extractData<any>(response.data);
+        localStorage.setItem("roundId", roundData.id);
         localStorage.setItem("side", sideChoosen);
+        if (roundData.roundNumber) {
+          localStorage.setItem("roundNumber", String(roundData.roundNumber));
+        }
+        // Nouveau round : le brouillon du précédent ne s'applique plus
+        localStorage.removeItem("roundDraft");
 
         setRound({
           ...round,
-          ...response.data,
+          ...roundData,
           side: sideChoosen,
         });
 
         navigate("/operator");
       }
     } catch (error) {
-      console.error("Erreur lors de la création du round :", error);
+      console.error("Erreur lors de la création du round :", getErrorMessage(error));
     }
   };
 
@@ -87,13 +97,19 @@ const SideChoice = () => {
         { withCredentials: true }
       );
 
-      if (response.status === 201) {
-        localStorage.setItem("roundId", response.data.id);
+      if (isApiSuccess(response.data)) {
+        const roundData = extractData<any>(response.data);
+        localStorage.setItem("roundId", roundData.id);
+        if (roundData.roundNumber) {
+          localStorage.setItem("roundNumber", String(roundData.roundNumber));
+        }
+        // Nouveau round : le brouillon du précédent ne s'applique plus
+        localStorage.removeItem("roundDraft");
         // On saute /operator et on va directement au remplissage des stats du round
         navigate("/round");
       }
     } catch (error) {
-      console.error("Erreur round absent:", error);
+      console.error("Erreur round absent:", getErrorMessage(error));
     }
   };
   return (

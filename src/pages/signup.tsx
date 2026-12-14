@@ -4,6 +4,7 @@ import axios from "axios";
 
 import useToast from "../hooks/useToast.tsx";
 import baseURL from "../functions/baseURL.tsx"
+import { isApiSuccess, getErrorMessage } from "../services/apiResponse.ts";
 import '../styles/signup.scss';
 
 
@@ -55,19 +56,16 @@ const Signup = () => {
         username: credentials.username
       });
 
-      if (response.status === 201) {
+      if (isApiSuccess(response.data)) {
         onSuccess('Compte créé avec succès');
         // Redirection après un court délai
         setTimeout(() => navigate('/signin'), 2000);
+      } else {
+        onError(response.data.message || "Erreur lors de l'inscription");
       }
     } catch (error) {
       // 3. Gestion fine des erreurs Axios
-      let message = "Une erreur est survenue lors de l'inscription.";
-      
-      if (axios.isAxiosError(error)) {
-        message = error.response?.data?.message || message;
-      }
-      
+      const message = getErrorMessage(error);
       console.error("Erreur API:", error);
       onError(message);
     } finally {

@@ -1,93 +1,90 @@
 import axios from "axios";
-
 import { useQuery } from "@tanstack/react-query";
-
 import { useGameContext } from "../contexts/gameContext.tsx";
 import { useNavigate } from "react-router-dom";
 import baseURL from "../functions/baseURL.tsx";
+import { isApiSuccess, extractData } from "../services/apiResponse.ts";
 import "../styles/new-game.scss";
 
 const GameModeChoice = () => {
   document.title = "Nouvelle partie";
-  //const baseAPIURL = import.meta.env.VITE_PUBLIC_BASE_API_URL;
 
   const { game, setGame } = useGameContext();
+  const navigate = useNavigate();
 
-
+  // Fetch des modes de jeu
   const fetchGameModes = async (): Promise<{ id: string; name: string }[]> => {
     const response = await axios.get(`${baseURL}/gameMode/getAll`, {
       withCredentials: true,
     });
-    return response.data;
+    if (isApiSuccess(response.data)) {
+      const data = extractData<{ id: string; name: string }[]>(response.data);
+      return data || [];
+    }
+    throw new Error(response.data.message || "Erreur API");
   };
 
   const query = useQuery<{ id: string; name: string }[]>({
     queryKey: ["gameModes"],
     queryFn: fetchGameModes,
   });
-  const navigate = useNavigate();
 
-  const updateGame = async (modeName: string) => {
-    let gameId = game.game.id;
-    console.log(gameId);
-
-    if (!gameId) {
-      gameId = localStorage.getItem("gameId");
-    }
+  const onChooseGameMode = async (gameMode: { id: string; name: string }) => {
+    const gameId = game.id || localStorage.getItem("gameId");
+  
     try {
-      await axios.put(
-        `${baseURL}/game/update/${gameId}`,
-        {
-          data: {
-            gameMode: modeName,
-          },
-        },
-        {
-          withCredentials: true,
+      await axios.put(`${baseURL}/game/update/${gameId}`, {
+        data: {
+          gameMode: gameMode.name, // Le contrôleur utilise 'gameMode' pour connect: { name: ... }
         }
-      );
+      }, { withCredentials: true });
+  
+      // Mise à jour locale du contexte
+      setGame({ 
+        ...game, 
+        mode: gameMode // On injecte l'objet pour que la Home le voit
+      });
+  
       navigate("/maps");
     } catch (error) {
-      console.log(error);
-      return;
+      console.error("Erreur lors de la mise à jour du mode de jeu :", error);
     }
   };
-  const onChooseGameMode = async (gameMode: {
-    id: string;
-    name: string;
-  }): Promise<void> => {
-    setGame({
-      ...game,
-      gameMode: {
-        id: gameMode.id,
-        name: gameMode.name,
-      },
-    });
-    //localStorage.clear()
-    localStorage.setItem("gameId", game.game.id);
 
-    await updateGame(gameMode.name);
-  };
+  if (query.isLoading) {
+    return <div>Chargement des modes de jeu...</div>;
+  }
+
+  if (query.error) {
+    return <div>Erreur lors du chargement des modes de jeu.</div>;
+  }
+
   return (
-    <div className="game-modes">
-      <h1>Nouvelle partie</h1>
-      {/* <p>{game.id}</p> */}
-      {query.isLoading && <p>Chargement...</p>}
-      {query.isError && <p>Erreur de chargement</p>}
-      <p className="game-modes__list">
-        Liste des modes de jeu
-        {query.data &&
-          query.data.map((mode, index) => (
-            <button
-              className="button__game-mode"
-              key={mode.id ?? mode.name}
-              data-aos={index === 0 ? "fade-left" : "fade-right"}
-              onClick={() => onChooseGameMode(mode)}
-            >
-              {mode.name}
-            </button>
-          ))}
-      </p>
+    <div style={{ padding: '1rem' }}>
+      <h1>Sélectionne un mode de jeu</h1>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+        gap: '1rem'
+      }}>
+        {query.data && query.data.map((mode) => (
+          <button
+            key={mode.id}
+            onClick={() => onChooseGameMode(mode)}
+            style={{
+              padding: '1rem',
+              border: '2px solid #ccc',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              transition: 'border-color 0.2s',
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.borderColor = '#ca0b0b')}
+            onMouseOut={(e) => (e.currentTarget.style.borderColor = '#ccc')}
+          >
+            {mode.name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 };

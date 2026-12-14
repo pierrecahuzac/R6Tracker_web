@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 // Importations de l'environnement et des hooks
 import { useGameContext } from "../contexts/gameContext.tsx";
-import useToast from "../hooks/useToast";
+import useToast from "../hooks/useToast.tsx";
 import baseURL from "../functions/baseURL.tsx"
+import { isApiSuccess, extractData, getErrorMessage } from "../services/apiResponse.ts";
 import '../styles/end-game.scss';
 
 // --- Définitions de types pour une meilleure robustesse ---
@@ -51,9 +52,6 @@ const EndGame = () => {
     const { game } = useGameContext();
     const { onError } = useToast();
     const navigate = useNavigate();
-
-    // Récupération de l'URL de l'API de l'environnement
-    const baseAPIURL = import.meta.env.VITE_PUBLIC_BASE_API_URL;
 
     // Utilisation de l'état avec le type GameStats
     const [statsForGame, setStatsForGame] = useState<GameStats>(initialStats);
@@ -108,11 +106,15 @@ const EndGame = () => {
             const response = await axios.get(`${baseURL}/round/${gameId}`, {
                 withCredentials:true,
             });
-            const aggregatedStats = aggregateStats(response.data.result);
-            setStatsForGame(aggregatedStats);
+            
+            if (isApiSuccess(response.data)) {
+                const roundsData = extractData<RoundData[]>(response.data) || [];
+                const aggregatedStats = aggregateStats(roundsData);
+                setStatsForGame(aggregatedStats);
+            }
         } catch (error) {
             // Affichage de l'erreur via le hook useToast
-            onError(`Erreur lors de la récupération des rounds: ${axios.isAxiosError(error) ? error.message : String(error)}`);
+            onError(`Erreur lors de la récupération des rounds: ${getErrorMessage(error)}`);
         }
     };
 
@@ -133,11 +135,6 @@ const EndGame = () => {
             {statsForGame && (
                 <div className="end-game__summary">
                     <div className="end-game__summary-title">Récapitulatif de la partie :</div>
-                    {/* Le totalRounds correspond au nombre d'objets "round" dans le tableau. 
-                        Si vous voulez afficher "Rounds joués", totalRounds est souvent la valeur correcte.
-                        Si vous voulez le nombre de tours complétés, il faudrait le calculer.
-                        J'ai retiré le "- 1" pour une lecture plus littérale du comptage dans la boucle.
-                    */}
                     <div>Rounds enregistrés : {statsForGame.totalRounds}</div>
                     <div>Kills : {statsForGame.totalKills}</div>
                     <div>Assists : {statsForGame.totalAssists}</div>

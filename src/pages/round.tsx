@@ -5,14 +5,16 @@ import axios from "axios";
 
 import { useGameContext } from "../contexts/gameContext.tsx";
 
-import StatButton from "../ui/statButton";
-import useToast from "../hooks/useToast";
+import StatButton from "../ui/statButton.tsx";
+import useToast from "../hooks/useToast.tsx";
 import baseURL from "../functions/baseURL.tsx"
+import { isApiSuccess, extractData, getErrorMessage } from "../services/apiResponse.ts";
+import type { GameData } from "../type/gameData";
 import '../styles/round.scss'
 import ReturnButton from "../ui/returnButton.tsx";
 
 const Round = () => {
-    const { round, setRound, game, setGame } = useGameContext()
+    const { round, setRound, game, setGame, loading } = useGameContext()
     const { onError } = useToast()
 
 
@@ -35,65 +37,95 @@ const Round = () => {
 
     const validRound = async () => {
         try {
-            if(round.roundResult === null){
+            if (!round.roundResult) {
                 onError("Impossible de valider le round sans un résultat valable")
                 return
             }
-            const roundId = round.id
-            // const roundId = localStorage.getItem("roundId")
-            if (round.roundNumber === 0) {
-                setRound({
-                    ...round,
-                    roundNumber: localStorage.getItem('roundNumber')
-                })
+
+            // L'identifiant du round vient du contexte restauré ou du storage
+            const roundId = round.id || localStorage.getItem("roundId")
+            if (!roundId) {
+                onError("Aucun round en cours, reprends depuis le choix du camp")
+                return
             }
+
+            const gameId = round.gameId || game.id || localStorage.getItem("gameId") || ""
+            const roundNumber =
+                round.roundNumber ||
+                game.roundNumber ||
+                Number(localStorage.getItem("roundNumber")) ||
+                0
+
+            const payload = {
+                ...round,
+                id: roundId,
+                gameId,
+                roundNumber,
+            }
+
             const response = await axios.put(`${baseURL}/round/update/${roundId}`, {
-                round,
+                round: payload,
                 isFinished: true
             }, {
                 withCredentials: true
             })
-            console.log(response);
-            
-            const { gameStatus } = response.data;
 
-            if (gameStatus === 'PLAYER_WON' || gameStatus === 'PLAYER_LOST' || gameStatus === 'MATCH_DRAW') {
-                navigate('/end-game')
-                return
-            }
+            if (isApiSuccess(response.data)) {
+                const { gameStatus } = response.data.data;
 
-            if (gameStatus === 'IN_PROGRESS' || gameStatus === 'OVERTIME') {
-                const gameId = localStorage.getItem('gameId')
-                // on vient mettre à jour game dans le contexte après chaque fin de round
-                const fetchGame = await axios.get(`${baseURL}/game/${gameId}`, {
-                    withCredentials: true
-                })
-                console.log(fetchGame);
-                
-               setGame(fetchGame.data.gameById)
-                setRound({
-                    id: '',
-                    roundNumber: round.roundNumber + 1,
-                    gameId: game.id,
-                    sideId: "",
-                    sideName: "",
-                    winningSideId: "",
-                    operatorId: "",
-                    kills: 0,
-                    death: false,
-                    assists: 0,
-                    disconnected: false,
-                    points: 0,
-                    isFinished: false,
-                    result: "",
-                }),
+                if (gameStatus === 'PLAYER_WON' || gameStatus === 'PLAYER_LOST' || gameStatus === 'MATCH_DRAW') {
+                    localStorage.removeItem('roundDraft')
+                    navigate('/end-game')
+                    return
+                }
+
+                if (gameStatus === 'IN_PROGRESS' || gameStatus === 'OVERTIME') {
+                    const fetchGame = await axios.get(`${baseURL}/game/${gameId}`, {
+                        withCredentials: true
+                    })
+
+                    let nextRoundNumber = roundNumber + 1
+
+                    if (isApiSuccess(fetchGame.data)) {
+                        const gameData = extractData<GameData>(fetchGame.data);
+                        if (gameData) {
+                            setGame(gameData)
+                            // Le numéro du prochain round se base sur le dernier round enregistré
+                            const rounds = gameData.rounds || []
+                            const lastRound = rounds[rounds.length - 1]
+                            if (lastRound?.roundNumber) {
+                                nextRoundNumber = lastRound.roundNumber + 1
+                            }
+                        }
+                    }
+
+                    // Round validé : le brouillon local n'est plus nécessaire
+                    localStorage.removeItem('roundDraft')
+                    localStorage.setItem('roundNumber', String(nextRoundNumber))
+
+                    setRound({
+                        ...round,
+                        id: '',
+                        roundNumber: nextRoundNumber,
+                        gameId,
+                        sideId: "",
+                        sideName: "",
+                        winningSideId: null,
+                        operatorId: null,
+                        kills: 0,
+                        death: false,
+                        assists: 0,
+                        disconnected: false,
+                        points: 0,
+                        isFinished: false,
+                        roundResult: "",
+                        result: "",
+                    })
                     navigate('/sideChoice')
+                }
             }
         } catch (error) {
-            //@ts-ignore
-            console.log(error);
-            //@ts-ignore
-            // onError(`Erreur lors de la validation du round: ${error.response.data.message}`)
+            onError(`Erreur lors de la validation du round: ${getErrorMessage(error)}`)
         }
     }
 
@@ -116,6 +148,12 @@ const Round = () => {
                 withCredentials: true
             })
 
+            if (!isApiSuccess(response.data)) {
+                throw new Error(response.data.message || "Erreur API");
+            }
+
+            const roundsData = extractData<any[]>(response.data);
+            
             const initialStats = {
                 totalKills: 0,
                 totalAssists: 0,
@@ -131,7 +169,7 @@ const Round = () => {
             }
             type RoundProps = { kills: number; assists: number; points: number; death: boolean; disconnected: number; roundResult: string, isFinished: boolean }
 
-            const aggregatedStats = response.data.result.reduce((acc: AccProps, round: RoundProps) => {
+            const aggregatedStats = (roundsData || []).reduce((acc: AccProps, round: RoundProps) => {
                 acc.totalKills += round.kills;
                 acc.totalAssists += round.assists;
                 acc.totalPoints += round.points;
@@ -159,7 +197,7 @@ const Round = () => {
             }, initialStats);
             setStatsForGame(aggregatedStats)
         } catch (error) {
-            onError(`Erreur lors de la récupération des rounds: ${error}`)
+            onError(`Erreur lors de la récupération des rounds: ${getErrorMessage(error)}`)
         }
     }
 
@@ -168,24 +206,56 @@ const Round = () => {
     }
 
     useEffect(() => {
-        console.log(game);
-        console.log(game.game);
-        fetchDatas()
+       fetchDatas()
     }, [localStorage.getItem("gameId"), round.roundNumber])
 
+    // Sauvegarde un brouillon des stats saisies : si la page est rechargée
+    // avant la validation, les valeurs sont restaurées au prochain montage.
+    useEffect(() => {
+        if (!round?.id) return;
+        try {
+            localStorage.setItem("roundDraft", JSON.stringify({
+                roundId: round.id,
+                kills: round.kills,
+                assists: round.assists,
+                points: round.points,
+                death: round.death,
+                disconnected: round.disconnected,
+                roundResult: round.roundResult ?? null,
+            }));
+        } catch {
+            // Stockage indisponible : on ignore
+        }
+    }, [round])
+
+    // Tant que la session n'est pas restaurée, le round serait vide : on attend
+    if (loading) {
+        return (
+            <div className="round">
+                <div className="round__container">
+                    <p>Chargement de la partie en cours...</p>
+                </div>
+            </div>
+        );
+    }
+
+    const displayRoundNumber =
+        round.roundNumber ||
+        Number(localStorage.getItem("roundNumber")) ||
+        game.roundNumber ||
+        1;
 
     return (
         <div className="round">
             <ReturnButton />
             <div className="round__container">
                 <div className="round__stats">
-                    <h1 className="" >Manche {round.roundNumber === 0 ? localStorage.getItem('roundNumber') : round.roundNumber}</h1>
+                    <h1 className="" >Manche {displayRoundNumber}</h1>
                     <div className='round__game-stats'>
                         Score : <span className="">Joueur {game.playerScore ?? 0}</span> - <span className="">Adversaire {game.opponentScore ?? 0}</span>
                     </div>
                 </div>
                 <div className="round__side">
-                    {/* <h4 className="">Résultat du Round</h4> */}
                     <div className="buttons__list">
                         {statValuesResult.map(roundResult => (
                             <StatButton
@@ -216,7 +286,6 @@ const Round = () => {
                         ))}
                     </div>
                 </div>
-                {/* Section ASSISTS */}
                 <div className="buttons__assists">
                     <h4 className="">Assistances</h4>
                     <div className="buttons__list">
@@ -233,7 +302,6 @@ const Round = () => {
                         ))}
                     </div>
                 </div>
-                {/* Section MORT */}
                 <div >
                     <h4 className="">Mort ?</h4>
                     <div className="buttons__list">
@@ -241,7 +309,6 @@ const Round = () => {
                         <StatButton title="Non" className="round__death" value={false} stat="death" setRound={setRound} round={round} />
                     </div>
                 </div>
-                {/* Section DÉCONNEXION */}
                 <div >
                     <h4 className="">Déconnexion ?</h4>
                     <div className="buttons__list">
@@ -249,7 +316,6 @@ const Round = () => {
                         <StatButton title="Non" value={false} className="round__disconnected" stat="disconnected" setRound={setRound} round={round} />
                     </div>
                 </div>
-                {/* Section POINTS (input corrigé) */}
                 <div className="round__points">
                     <h4 >Points totalisés</h4>
 
@@ -264,7 +330,6 @@ const Round = () => {
                     />
                 </div>
 
-                {/* Affichage du récapitulatif conditionnel */}
                 {
                     round.roundNumber > 1 &&
                     <div className="">

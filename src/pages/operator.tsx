@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import type { OperatorType } from "../type/operator";
 import baseURL from "../functions/baseURL.tsx";
+import { isApiSuccess, extractData, getErrorMessage } from "../services/apiResponse.ts";
 import "../styles/operator.scss";
 
 const Operator = () => {
@@ -30,13 +31,20 @@ const Operator = () => {
           withCredentials: true,
         }
       );
-      if (Array.isArray(response.data)) {
-        return response.data;
+      
+      if (isApiSuccess(response.data)) {
+        const data = extractData<OperatorType[]>(response.data);
+        if (Array.isArray(data)) {
+          return data;
+        } else {
+          throw new Error("Format de données invalide reçu de l'API.");
+        }
       } else {
-        throw new Error("Format de données invalide reçu de l'API.");
+        throw new Error(response.data.message || "Erreur API");
       }
-    } catch (e) {
-      console.error("Erreur de récupération des agents:", e);
+    } catch (error) {
+      console.error("Erreur de récupération des agents:", getErrorMessage(error));
+      throw error;
     }
   };
 
@@ -52,6 +60,7 @@ const Operator = () => {
       </div>
     );
   }
+  
   const operatorChoosen = async (operator: OperatorType) => {
     try {
       const roundId = localStorage.getItem("roundId");
@@ -66,9 +75,8 @@ const Operator = () => {
           withCredentials: true,
         }
       );
-      console.log(response);
 
-      if (response.status === 200) {
+      if (isApiSuccess(response.data)) {
         setRound({
           ...round,
           operatorId: operator.id,
@@ -76,8 +84,8 @@ const Operator = () => {
         });
         navigate("/round");
       }
-    } catch (error: unknown) {
-      console.log(error);
+    } catch (error) {
+      console.error("Erreur lors du choix de l'opérateur:", getErrorMessage(error));
     }
   };
 

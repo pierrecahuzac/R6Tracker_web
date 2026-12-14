@@ -12,4 +12,12 @@ export interface GameData {
     overtime: boolean;
     updatedAt: string | null;
     gameMode: GameMode | null;
+    rounds: RoundData[];
+    // Champs présents côté API (GET /game/:id) mais absents de l'ancien type
+    mode?: GameMode | null;
+    modeId?: string | null;
+    mapId?: string | null;
+    roundNumber?: number;
+    isFinished?: boolean;
+    status?: string | null;
 }

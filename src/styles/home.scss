@@ -13,133 +13,91 @@
 
   &__container {
     display: flex;
-    justify-content: center;
+    flex-direction: column;
     align-items: center;
-    flex-direction: column;
     width: 100%;
-    max-height: 400px;
-  }
-  &__logo {
-    width: 200px;
-    height: 200px;
-    > img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-  }
-  &__links {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: 412px;
-    align-items: center;
-    text-align: center;
-    line-height: 40px;
-  }
-  &__login-signup {
-    display: flex;
-    flex-direction: column;
-    color: white;
-    &:hover {
-      text-decoration: none;
+    max-height: 412px;
+
+    @media screen and (min-width: 720px) {
+      max-width: 412px;
     }
   }
 
-  &__signin,
-  &__signup {
+  &__logo-container {
+    width: 200px;
+    height: 200px;
+    margin-bottom: 1rem;
+  }
+
+  &__logo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &__menu,
+  &__auth {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    align-items: center;
+    margin-top: 1rem;
+  }
+
+  &__auth-btn {
     @include mixins.button;
-    max-width: 412px;
+    width: 100%;
+    max-width: 300px;
     text-decoration: none;
+    margin-bottom: 1.5rem;
+    text-align: center;
   }
-  &__buttons {
-    margin-top: 2rem;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-  }
-  &__log {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    color: white;
-  }
-  &__language-choice {
+
+  &__language-selector {
     display: flex;
     flex-direction: row;
     width: 200px;
-    max-width: 412px;
     justify-content: space-between;
+    margin-top: 2rem;
   }
-  &__language-fr,
-  &__language-en {
+
+  &__lang-btn {
     @include mixins.button-other;
     width: 80px;
   }
 }
-.button {
-  &__logout,
-  &__new-game,
-  &__player-stats,
-  &__logout {
-    width: 300px;
-    height: 40px;
-    background-color: transparent;
-    border: solid 1px white;
-    color: white;
-    text-transform: uppercase;
-    margin-top: 2rem;
-    &:hover {
-      color: #fff;
-      cursor: pointer;
-      border: 1px solid hsla(0, 0%, 100%, 0.5);
-      transition: background-color 0.15s ease-in, border-color 0.15s ease-in,
-        color 0.15s ease-in;
-    }
-  }
-}
 
-@media screen and (min-width: 720px) {
-  .home {
-    width: 100%;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    &__container {
-      max-width: 412px;
-      max-height: 409px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    &__links {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    &__login-signup {
-      display: flex;
-      flex-direction: column;
-      color: white;
-      &:hover {
-        text-decoration: none;
-      }
-    }
-    &__signin,
-    &__signup {
-      @include mixins.button;
-      max-width: 412px;
-    }
-    &__log {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      color: white;
-    }
+// BLOC INDÉPENDANT : Composant bouton d'action
+.button-action {
+  width: 300px;
+  height: 40px;
+  background-color: transparent;
+  border: solid 1px white;
+  color: white;
+  text-transform: uppercase; // Par défaut en majuscules
+  text-decoration: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  cursor: pointer;
+  transition: all 0.15s ease-in;
+
+  &:hover {
+    color: #fff;
+    border-color: hsla(0, 0%, 100%, 0.5);
+    background-color: rgba(255, 255, 255, 0.05);
+  }
+
+  // MODIFICATEURS
+  &--username {
+    text-transform: none; // Désactive les majuscules pour le nom du joueur
+    font-weight: 600;
+  }
+
+  &--logout {
+    border-style: solid; 
+    opacity: 0.8;
+    &:hover { opacity: 1; }
   }
 }

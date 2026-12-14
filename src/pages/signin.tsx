@@ -3,8 +3,9 @@ import { useState } from "react";
 import { useGameContext } from "../contexts/gameContext.tsx";
 
 import axios from "axios";
-import useToast from "../hooks/useToast";
+import useToast from "../hooks/useToast.tsx";
 import baseURL from "../functions/baseURL.tsx"
+import { extractData, getErrorMessage, isApiSuccess } from "../services/apiResponse.ts";
 import "../styles/signin.scss";
 
 const Signin = () => {
@@ -43,36 +44,26 @@ const Signin = () => {
           password: login.password,
         },
         {
-          withCredentials: true, // 👈 AJOUTE CECI ICI
+          withCredentials: true,
         }
       );
-      console.log("✅ Réponse de connexion:", response);
-      const playerFromResponse = response.data.player || response.data;
-      const fullPlayerObject = {
-        id: playerFromResponse.playerId,
-        username: playerFromResponse.username,
-        email: playerFromResponse.email,
-        isLoggedIn: true,
-        language: "Fr",
-      };
-      setPlayer(fullPlayerObject);
-      navigate("/");
-    } catch (error) {
-      console.error("❌ Erreur de connexion:", error);
-      if (axios.isAxiosError(error)) {
-        console.error("📋 Détails de l'erreur:", {
-          status: error.response?.status,
-          statusText: error.response?.statusText,
-          data: error.response?.data,
-          message: error.message,
-          code: error.code,
-        });
+      
+      if (isApiSuccess(response.data)) {
+        const playerFromResponse = extractData<any>(response.data);
+        const fullPlayerObject = {
+          id: playerFromResponse.playerId || playerFromResponse.id,
+          username: playerFromResponse.username,
+          email: playerFromResponse.email,
+          isLoggedIn: true,
+          language: "Fr",
+        };
+        setPlayer(fullPlayerObject);
+        navigate("/");
+      } else {
+        onError(response.data.message || "Erreur de connexion");
       }
-      const errorMessage = axios.isAxiosError(error)
-        ? (error.response?.data as any)?.message ||
-          error.message ||
-          "Erreur de connexion."
-        : "Erreur de connexion.";
+    } catch (error) {
+      const errorMessage = getErrorMessage(error);
       onError(errorMessage);
     }
   };
